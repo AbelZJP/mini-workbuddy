@@ -482,6 +482,7 @@ def model_row(row: dict[str, Any]) -> ModelConfig:
         base_url=row.get("base_url", ""),
         api_key_env=row.get("api_key_env", ""),
         enabled=bool(row["enabled"]),
+        supports_chat=bool(config.get("supports_chat", True)),
         supports_vision=bool(config.get("supports_vision", False)),
         supports_image_generation=bool(
             config.get("supports_image_generation", False)

@@ -19,6 +19,7 @@ export function ModelModal({
     api_key_env: model?.api_key_env || "OPENAI_API_KEY",
     provider: model?.provider || "openai_compatible",
     enabled: model?.enabled ?? true,
+    supports_chat: model?.supports_chat ?? true,
     supports_vision: model?.supports_vision ?? false,
     supports_image_generation: model?.supports_image_generation ?? false,
     supports_video_generation: model?.supports_video_generation ?? false,
@@ -59,6 +60,20 @@ export function ModelModal({
             />
           </label>
         ))}
+        <label className="model-capability-option">
+          <input
+            className="model-capability-checkbox"
+            type="checkbox"
+            checked={form.supports_chat}
+            onChange={(event) =>
+              setForm((current) => ({
+                ...current,
+                supports_chat: event.target.checked,
+              }))
+            }
+          />
+          <span>支持会话主模型</span>
+        </label>
         <label className="model-capability-option">
           <input
             className="model-capability-checkbox"
@@ -116,7 +131,7 @@ export function ModelModal({
           <span>支持声音克隆</span>
         </label>
         <p className="modal-note">
-          图片理解、图片生成、视频生成和声音克隆是独立能力，请根据模型实际 API 能力分别勾选。
+          会话主模型用于聊天和 Agent 调度；图片理解、图片生成、视频生成和声音克隆是独立能力，请根据模型实际 API 能力分别勾选。
         </p>
         <div className="modal-actions">
           <button className="secondary-button" onClick={onClose}>

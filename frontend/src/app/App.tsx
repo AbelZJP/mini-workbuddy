@@ -3,6 +3,7 @@ import { api, json } from "./api";
 import type {
   Attachment,
   CanvasProject,
+  Delivery,
   Message,
   Model,
   Task,
@@ -45,6 +46,7 @@ export function App() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const [delivery, setDelivery] = useState<Delivery | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [editingWorkspace, setEditingWorkspace] = useState<Workspace | null>(
     null,
@@ -117,6 +119,23 @@ export function App() {
     setTasksByWorkspace,
     setError,
   });
+  useEffect(() => {
+    if (!taskId) {
+      setDelivery(null);
+      return;
+    }
+    let active = true;
+    json<Delivery | null>(`/api/tasks/${taskId}/deliveries/latest`)
+      .then((item) => {
+        if (active) setDelivery(item);
+      })
+      .catch(() => {
+        if (active) setDelivery(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [taskId]);
   const { running, send, cancel } = useTaskRun({
     input,
     attachments,
@@ -131,6 +150,7 @@ export function App() {
     setMessages,
     setTasksByWorkspace,
     setError,
+    setDelivery,
   });
 
   const createTask = async (targetWorkspaceId = workspaceId) => {
@@ -433,6 +453,7 @@ export function App() {
             setModelId={setModelId}
             models={models}
             updateCapabilities={updateTaskCapabilities}
+            delivery={delivery}
           />
         )}
         {section === "skills" && <SkillsPage />}

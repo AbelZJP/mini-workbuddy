@@ -43,8 +43,9 @@ export function useAppBootstrap(options: AppBootstrapOptions) {
       setWorkspaces(workspaces);
       setTasksByWorkspace(Object.fromEntries(taskEntries));
       setModels(models);
+      const chatModels = models.filter((item) => item.supports_chat !== false);
       setModelId(
-        models.find((item) => item.is_default)?.id || models[0]?.id || "demo",
+        chatModels.find((item) => item.is_default)?.id || chatModels[0]?.id || "demo",
       );
       if (!workspaces.some((item) => item.id === workspaceId)) {
         setWorkspaceId(workspaces[0]?.id || "");

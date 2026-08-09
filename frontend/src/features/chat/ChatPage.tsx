@@ -3,6 +3,7 @@ import { api, json } from "../../app/api";
 import type {
   ApprovalCall,
   Attachment,
+  Delivery,
   Message,
   Model,
   Task,
@@ -13,6 +14,7 @@ import { ApprovalCard } from "./ApprovalCard";
 import { CapabilityPicker } from "./CapabilityPicker";
 import { MarkdownContent } from "./MarkdownContent";
 import { ToolLogs } from "./ToolLogs";
+import { DeliveryDrawer } from "./DeliveryDrawer";
 
 export function Chat({
   workspace,
@@ -36,6 +38,7 @@ export function Chat({
   setModelId,
   models,
   updateCapabilities,
+  delivery,
 }: {
   workspace?: Workspace;
   task?: Task;
@@ -61,6 +64,7 @@ export function Chat({
     skillIds: string[],
     expertIds: string[],
   ) => Promise<void>;
+  delivery: Delivery | null;
 }) {
   const conversationRef = useRef<HTMLElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -91,6 +95,7 @@ export function Chat({
     send();
     scrollToBottom();
   };
+  const chatModels = models.filter((model) => model.supports_chat !== false);
 
   return (
     <>
@@ -122,6 +127,7 @@ export function Chat({
           >
             ⋯
           </button>
+          <DeliveryDrawer delivery={delivery} workspaceId={workspaceId} />
         </div>
       </header>
       <section
@@ -295,7 +301,7 @@ export function Chat({
                 label="模型"
                 value={modelId}
                 onChange={setModelId}
-                options={models.map((item) => ({
+                options={chatModels.map((item) => ({
                   value: item.id,
                   label: item.name,
                 }))}

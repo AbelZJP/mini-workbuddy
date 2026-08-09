@@ -4,13 +4,22 @@ import os
 
 from fastapi import APIRouter
 from ...core import *
+from ...delivery_service import ensure_run_delivery
 from ...expert_team import run_expert_team
+from ...model_router import validate_chat_model
 from ...services.task_service import task_row, task_title_from_message
 
 from .memory import compact_task
 from .runs import *
 
 router = APIRouter()
+
+
+def _require_chat_model(model: dict[str, Any]) -> None:
+    try:
+        validate_chat_model(model)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.post("/api/tasks/{task_id}/messages")
@@ -23,6 +32,11 @@ async def send_message(task_id: str, payload: MessageRequest, request: Request):
     workspace_for_request = store.one("workspaces", "id=?", (payload.workspace_id,))
     if not workspace_for_request:
         raise HTTPException(404, "工作空间不存在")
+    selected_model = store.one("models", "id=?", (payload.model_id,)) or store.one(
+        "models", "id=?", ("demo",)
+    )
+    if selected_model:
+        _require_chat_model(selected_model)
     previous_conversation = task_conversation_context(task_id)
     inferred_attachment = infer_referenced_attachment(
         task_id,
@@ -346,6 +360,8 @@ async def send_message(task_id: str, payload: MessageRequest, request: Request):
                         },
                         reference_file=reference_file,
                         capability_store=store,
+                        task_id=task_id,
+                        run_id=run_id,
                     )
                 )
                 timeout_seconds = agent_run_timeout_seconds()
@@ -393,6 +409,8 @@ async def send_message(task_id: str, payload: MessageRequest, request: Request):
                         yield sse(runtime_event)
                     elif event_type == "tool.external_required":
                         yield sse(runtime_event)
+                    elif event_type == "delivery.presented":
+                        yield sse(runtime_event)
                     else:
                         log = merge_tool_log(runtime_event.get("log") or {})
                         yield sse({"type": event_type, "log": log})
@@ -404,6 +422,7 @@ async def send_message(task_id: str, payload: MessageRequest, request: Request):
                         if event_type in {
                             "tool.approval_required",
                             "tool.external_required",
+                            "delivery.presented",
                         }:
                             yield sse(runtime_event)
                         else:
@@ -470,6 +489,15 @@ async def send_message(task_id: str, payload: MessageRequest, request: Request):
             register_task_artifacts(
                 task_id, workspace_for_request["root_path"], tool_logs
             )
+            delivery = ensure_run_delivery(
+                store,
+                task_id=task_id,
+                run_id=run_id,
+                workspace_root=workspace_for_request["root_path"],
+                tool_logs=tool_logs,
+            )
+            if delivery and delivery.get("source") == "fallback":
+                yield sse({"type": "delivery.presented", "delivery": delivery})
             yield sse({"type": "task.completed", "task_id": task_id})
         except Exception as exc:
             error_text = str(exc)

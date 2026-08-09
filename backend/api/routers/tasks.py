@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 from ...core import *
+from ...model_router import validate_chat_model
 from ...services.task_service import task_row, task_title_from_message
 
 router = APIRouter()
@@ -124,13 +125,14 @@ async def create_model(payload: ModelConfig):
     row = {
         key: value
         for key, value in payload.model_dump().items()
-        if key not in {"supports_vision", "supports_image_generation", "supports_video_generation", "supports_voice_cloning", "video_endpoint", "video_status_endpoint", "video_content_endpoint", "is_default"}
+        if key not in {"supports_chat", "supports_vision", "supports_image_generation", "supports_video_generation", "supports_voice_cloning", "video_endpoint", "video_status_endpoint", "video_content_endpoint", "is_default"}
     }
     row.update(
         {
             "enabled": int(payload.enabled),
             "config": json.dumps(
                 {
+                    "supports_chat": payload.supports_chat,
                     "supports_vision": payload.supports_vision,
                     "supports_image_generation": payload.supports_image_generation,
                     "supports_video_generation": payload.supports_video_generation,
@@ -157,13 +159,14 @@ async def update_model(model_id: str, payload: ModelConfig):
     row = {
         key: value
         for key, value in payload.model_dump().items()
-        if key not in {"supports_vision", "supports_image_generation", "supports_video_generation", "supports_voice_cloning", "video_endpoint", "video_status_endpoint", "video_content_endpoint", "is_default"}
+        if key not in {"supports_chat", "supports_vision", "supports_image_generation", "supports_video_generation", "supports_voice_cloning", "video_endpoint", "video_status_endpoint", "video_content_endpoint", "is_default"}
     }
     row.update(
         {
             "enabled": int(payload.enabled),
             "config": json.dumps(
                 {
+                    "supports_chat": payload.supports_chat,
                     "supports_vision": payload.supports_vision,
                     "supports_image_generation": payload.supports_image_generation,
                     "supports_video_generation": payload.supports_video_generation,
@@ -192,6 +195,10 @@ async def make_default_model(model_id: str):
     model = store.one("models", "id=?", (model_id,))
     if not model:
         raise HTTPException(404, "模型不存在")
+    try:
+        validate_chat_model(model)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     set_default_model(model_id)
     return model_row(model)
 

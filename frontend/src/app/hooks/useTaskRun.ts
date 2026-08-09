@@ -4,6 +4,7 @@ import type {
   Approval,
   ApprovalCall,
   Attachment,
+  Delivery,
   Message,
   Run,
   Task,
@@ -26,6 +27,7 @@ type TaskRunOptions = {
     React.SetStateAction<Record<string, Task[]>>
   >;
   setError: (value: string) => void;
+  setDelivery: (value: Delivery | null) => void;
 };
 
 export function useTaskRun(options: TaskRunOptions) {
@@ -43,6 +45,7 @@ export function useTaskRun(options: TaskRunOptions) {
     setMessages,
     setTasksByWorkspace,
     setError,
+    setDelivery,
   } = options;
   const [running, setRunning] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
@@ -89,6 +92,7 @@ export function useTaskRun(options: TaskRunOptions) {
       approval_id?: string;
       message?: string;
       tool_calls?: ApprovalCall[];
+      delivery?: Delivery;
     }) => {
       if (event.run_id) runIdRef.current = event.run_id;
       if (event.sequence)
@@ -174,6 +178,9 @@ export function useTaskRun(options: TaskRunOptions) {
               : item,
           ),
         );
+      }
+      if (event.type === "delivery.presented" && event.delivery) {
+        setDelivery(event.delivery);
       }
       if (event.type === "task.completed") {
         terminal = true;

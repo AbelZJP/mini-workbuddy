@@ -11,6 +11,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from .capability_executor import generate_image as execute_generate_image
+from .delivery_service import DeliveryError, present_files
 from .document_parser import DocumentParseError, parse_document
 from .skill_runner import execute_skill_script
 from .workspace_tools import (
@@ -25,14 +26,6 @@ from .workspace_tools import (
     search_files,
     write_file,
 )
-
-
-class _ArtifactGenerated(Exception):
-    """Stop the ReAct loop after a generation tool has produced its artifact."""
-
-    def __init__(self, result: dict[str, Any]) -> None:
-        super().__init__("产物已生成")
-        self.result = result
 
 
 def _resolve_mcp_headers(headers: dict[str, Any] | None) -> dict[str, str]:
@@ -123,6 +116,8 @@ def _tool_log(log: dict[str, Any]) -> dict[str, Any]:
                     "artifact_operation", "created"
                 ),
             }
+        if isinstance(parsed_output, dict) and isinstance(parsed_output.get("delivery"), dict):
+            extras["delivery"] = parsed_output["delivery"]
     except json.JSONDecodeError:
         pass
     return {
@@ -151,6 +146,8 @@ async def run_agentscope(
     skill_script_roots: dict[str, str] | None = None,
     reference_file: str = "",
     capability_store: Any | None = None,
+    task_id: str = "",
+    run_id: str = "",
     worker_mode: bool = False,
 ) -> tuple[str, list[dict[str, Any]]] | None:
     """Run one turn through the installed AgentScope runtime.
@@ -588,6 +585,45 @@ async def run_agentscope(
             )
         )
 
+    if (
+        capability_store is not None
+        and workspace_root
+        and task_id
+        and run_id
+        and not worker_mode
+    ):
+
+        async def present_files_tool(
+            files: list[dict[str, Any]], summary: str = ""
+        ) -> dict[str, Any]:
+            try:
+                delivery = await asyncio.to_thread(
+                    present_files,
+                    capability_store,
+                    task_id,
+                    run_id,
+                    workspace_root,
+                    files,
+                    summary,
+                )
+                return {"ok": True, "delivery": delivery}
+            except DeliveryError as exc:
+                return {"ok": False, "retryable": False, "message": str(exc)}
+
+        capability_tools.append(
+            FunctionTool(
+                func=present_files_tool,
+                name="present_files",
+                description=(
+                    "一次性向用户交付本轮已经生成并校验完成的工作空间成果文件。"
+                    "files 必须是对象列表，每项包含工作空间相对 path，可选 name、description；"
+                    "第一项会作为默认打开的主成果。所有成果准备好后只能调用一次，"
+                    "不要传绝对路径，也不要只在回复中写文件路径。"
+                ),
+                is_read_only=True,
+            )
+        )
+
     skill_instruction_template = (
         "<agent-skills>\n"
         "以下是当前任务已选择的 Skills。Skill 不是工作空间文件，也不是普通工具。\n"
@@ -619,6 +655,7 @@ async def run_agentscope(
             allowed_tool_names.append("run_skill_script")
         if capability_tools:
             allowed_tool_names.append("generate_image")
+            allowed_tool_names.append("present_files")
         permission_context.allow_rules = {
             tool_name: [
                 PermissionRule(
@@ -661,8 +698,8 @@ async def run_agentscope(
         )
         + "当已选择的 Skill 明确要求运行脚本时，必须调用 run_skill_script；Skill 脚本使用 Skill 根目录相对路径，模型生成到当前工作空间的脚本使用工作空间相对路径。生成/转换使用 mode=artifact 和工作空间内的 output_path；校验、缩略图等使用 mode=check 并把脚本参数放入 args。工作空间脚本只有在允许执行命令或完全自主权限下可执行，不要声称没有代码执行工具。\n"
         "Skill 的 npm/Python 运行依赖由应用安装到 Skill 自身目录；禁止在当前工作空间执行 npm install、pip install 或创建 package.json/package-lock.json，依赖缺失时直接说明 Skill 依赖未准备好。\n"
-        "生成 PPT 时不能只输出大纲：如果任务有参考文档，必须让生成脚本消费参考文档正文；run_skill_script 返回 ok=true 且 artifact_path 后，不要再次调用该工具，直接用中文汇报产物。\n"
-        "图片生成使用独立的 generate_image 能力，不要求更换当前会话主模型；调用成功后不要重复生成，调用失败时直接说明原因。\n"
+        "生成 PPT 时不能只输出大纲：如果任务有参考文档，必须让生成脚本消费参考文档正文。所有成果生成并完成必要校验后，必须调用一次 present_files 一次性交付；不要仅在回复中写文件路径。run_skill_script 返回 ok=true 且 artifact_path 后，可继续完成校验和交付，但不要重复生成同一成果。\n"
+        "图片生成使用独立的 generate_image 能力，不要求更换当前会话主模型；调用成功后不要重复生成。若本轮有图片或其他成果，完成后把它们全部放入一次 present_files 调用；调用失败时直接说明原因。\n"
         "遇到要作为参考资料、生成输入或分析对象的 TXT、MD、JSON、CSV、DOC、DOCX、PPT、PPTX、PDF 或 XLSX 文件时，必须先调用 parse_document 获取正文；禁止使用 read_text_file 读取 Office 二进制文件，也不要使用 run_skill_script 解析已有文档。普通纯文本的快速查看才使用 read_text_file。\n"
         "如果工具结果包含 retryable=false，说明当前调用方式不适用，禁止重复调用同一工具；请直接用中文向用户说明原因和下一步。\n"
         "当用户说“这个文件”“该文件”或“刚才提到的文件”时，优先依据前序会话上下文中的明确文件名和路径处理；如果已经给出具体文件，不要重新遍历整个工作空间。\n"
@@ -831,22 +868,22 @@ async def run_agentscope(
                                     else "failed"
                                 )
                                 await publish("tool.completed", log)
-                                if (
-                                    log["name"] == "run_skill_script"
-                                    and log["status"] == "completed"
-                                ):
+                                if log["name"] == "present_files" and log["status"] == "completed":
                                     try:
                                         result = json.loads(
                                             str(log.get("output") or "")
                                         )
                                     except json.JSONDecodeError:
                                         result = {}
-                                    if (
-                                        isinstance(result, dict)
-                                        and result.get("ok")
-                                        and result.get("artifact_path")
-                                    ):
-                                        raise _ArtifactGenerated(result)
+                                    delivery = (
+                                        result.get("delivery")
+                                        if isinstance(result, dict)
+                                        else None
+                                    )
+                                    if isinstance(delivery, dict):
+                                        await publish(
+                                            "delivery.presented", None, delivery=delivery
+                                        )
                         else:
                             final_msg = event if isinstance(event, Msg) else final_msg
                     if pending_input is None:
@@ -857,13 +894,6 @@ async def run_agentscope(
                 return _text_from_reply(final_msg), [
                     _tool_log(log) for log in logs.values()
                 ]
-            except _ArtifactGenerated as generated:
-                artifact_path = str(generated.result.get("artifact_path") or "")
-                return (
-                    f"已根据参考文档生成 PPT，文件位于工作空间：`{artifact_path}`。\n\n"
-                    "已停止后续工具调用，避免重复生成。",
-                    [_tool_log(log) for log in logs.values()],
-                )
             except Exception as exc:
                 last_error = exc
                 error_text = str(exc).lower()

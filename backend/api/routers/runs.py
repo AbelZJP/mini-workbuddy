@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 from ...core import *
+from ...delivery_service import latest_delivery, restore_historic_task_delivery
 from ...services.run_service import (
     agent_run_timeout_seconds,
     public_run,
@@ -11,6 +12,20 @@ from ...services.run_service import (
 from .memory import compact_task
 
 router = APIRouter()
+
+
+@router.get("/api/tasks/{task_id}/deliveries/latest")
+async def latest_task_delivery(task_id: str):
+    task = store.one("tasks", "id=?", (task_id,))
+    if not task:
+        raise HTTPException(404, "task not found")
+    delivery = latest_delivery(store, task_id)
+    if delivery:
+        return delivery
+    workspace = store.one("workspaces", "id=?", (task["workspace_id"],))
+    if not workspace:
+        return None
+    return restore_historic_task_delivery(store, task_id, workspace["root_path"])
 
 
 @router.post("/api/tasks/{task_id}/compact")

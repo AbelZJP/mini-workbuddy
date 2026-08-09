@@ -36,6 +36,7 @@ class ModelConfig(BaseModel):
     base_url: str = ""
     api_key_env: str = ""
     enabled: bool = True
+    supports_chat: bool = True
     supports_vision: bool = False
     supports_image_generation: bool = False
     supports_video_generation: bool = False

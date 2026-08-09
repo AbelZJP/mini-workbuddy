@@ -12,6 +12,7 @@ from . import capability_executor
 from .capability_executor import _request_image, _request_video, _request_wanxiang_i2v, _seedream_reference_data_url, _wanxiang_first_frame_data_url, generate_image, generate_video
 from .capability_registry import capability_rows, registry
 from .core import model_row
+from . import model_router
 from .model_router import route_model, set_capability_model
 
 
@@ -108,6 +109,33 @@ class CapabilityTests(unittest.TestCase):
         """Omitting this field would make a configured MiniMax model invisible to the canvas picker."""
         model = model_row(voice_clone_model())
         self.assertTrue(getattr(model, "supports_voice_cloning", False))
+
+    def test_model_row_honors_chat_capability_opt_out(self):
+        """A media-only model must remain unavailable as a chat main model after reload."""
+        row = image_model()
+        row["config"] = json.dumps({"supports_chat": False, "supports_image_generation": True})
+
+        model = model_row(row)
+
+        self.assertFalse(getattr(model, "supports_chat", True))
+
+    def test_legacy_model_config_remains_chat_enabled(self):
+        """Treating a missing role flag as disabled would hide existing text models."""
+        supports_chat = getattr(model_router, "supports_chat", lambda _model: False)
+
+        self.assertTrue(supports_chat(image_model()))
+
+    def test_chat_validation_rejects_media_only_model(self):
+        """A missing validation would send a Seedream request to the chat endpoint."""
+        row = image_model()
+        row["name"] = "火山图片"
+        row["config"] = json.dumps({"supports_chat": False, "supports_image_generation": True})
+        validate_chat_model = getattr(model_router, "validate_chat_model", None)
+        if validate_chat_model is None:
+            self.fail("聊天模型角色校验尚未实现")
+
+        with self.assertRaisesRegex(ValueError, "仅用于图片/视频等专项能力"):
+            validate_chat_model(row)
 
     def test_voice_clone_capability_uses_declared_voice_model(self):
         """Removing the voice capability flag must stop this model from being routed."""

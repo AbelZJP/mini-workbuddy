@@ -122,13 +122,15 @@ export function SettingsPage({
                     <span>{model.model}</span>
                   </div>
                   <span className="model-status">
-                    {model.is_default
+                    {model.supports_chat === false
+                      ? "专项能力"
+                      : model.is_default
                       ? "默认"
                       : model.id === "demo"
                         ? "演示"
                         : "已配置"}
                   </span>
-                  {!model.is_default && (
+                  {model.supports_chat !== false && !model.is_default && (
                     <button
                       className="text-button"
                       onClick={() => makeDefault(model)}

@@ -17,6 +17,18 @@ def model_config(row: dict[str, Any]) -> dict[str, Any]:
     return raw if isinstance(raw, dict) else {}
 
 
+def supports_chat(row: dict[str, Any]) -> bool:
+    return bool(model_config(row).get("supports_chat", True))
+
+
+def validate_chat_model(row: dict[str, Any]) -> None:
+    if not supports_chat(row):
+        name = str(row.get("name") or row.get("model") or "当前模型")
+        raise ValueError(
+            f"模型“{name}”仅用于图片/视频等专项能力，请在聊天区选择支持会话的模型。"
+        )
+
+
 def model_capabilities(row: dict[str, Any]) -> set[str]:
     config = model_config(row)
     values = config.get("capabilities") or []

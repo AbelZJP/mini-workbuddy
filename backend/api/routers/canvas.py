@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from ...core import ROOT, now, store, uuid
 from ...capability_executor import generate_image, generate_video, generate_voice_clone
-from ...model_router import model_config
+from ...model_router import model_config, supports_chat, validate_chat_model
 from ...schemas import (
     CanvasPolishRequest,
     CanvasGraph,
@@ -467,8 +467,19 @@ async def delete_canvas_project(project_id: str):
 async def polish_canvas_text(payload: CanvasPolishRequest):
     model = store.one("models", "id=? AND enabled=1", (payload.model_id,)) if payload.model_id else None
     if not model:
-        model = next(iter(store.all("models", "enabled=1 ORDER BY name")), None)
+        model = next(
+            (
+                item
+                for item in store.all("models", "enabled=1 ORDER BY name")
+                if supports_chat(item)
+            ),
+            None,
+        )
     if not model:
         raise HTTPException(400, "没有可用的文本模型，请先在设置中配置模型")
+    try:
+        validate_chat_model(model)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     content = await asyncio.to_thread(_polish_text, model, payload.content.strip())
     return {"content": content, "model_id": model["id"]}

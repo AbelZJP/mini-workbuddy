@@ -23,6 +23,31 @@ export type ToolLog = {
   output?: string;
   label?: string;
   artifact_path?: string;
+  delivery?: Delivery;
+};
+export type DeliveryItem = {
+  id: string;
+  path: string;
+  name: string;
+  description?: string;
+  artifact_type: string;
+  content_type: string;
+  size: number;
+  position: number;
+  is_primary: boolean;
+  preview_kind: "image" | "video" | "audio" | "pdf" | "office" | "file" | string;
+  preview_path?: string;
+  preview_paths?: string[];
+  preview_error?: string;
+};
+export type Delivery = {
+  id: string;
+  task_id: string;
+  run_id: string;
+  summary?: string;
+  source: "agent" | "fallback" | string;
+  created_at: string;
+  items: DeliveryItem[];
 };
 export type ApprovalCall = { id: string; name: string; input?: unknown };
 export type Approval = {
@@ -51,6 +76,7 @@ export type Model = {
   base_url?: string;
   api_key_env?: string;
   enabled?: boolean;
+  supports_chat?: boolean;
   supports_vision?: boolean;
   supports_image_generation?: boolean;
   supports_video_generation?: boolean;
