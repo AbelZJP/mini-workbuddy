@@ -1,35 +1,25 @@
-# Model role separation
+# 模型角色分离
 
-## Goal
+## 目标
 
-Prevent image-, video-, and voice-only models from being selected as the chat
-main model, while preserving their use through capability routing and canvas
-nodes.
+防止图片、视频和声音专用模型被选作聊天主模型，同时保留它们通过能力路由和无限画布节点生成媒体的能力。
 
-## Model contract
+## 模型契约
 
-Add `supports_chat: bool` to the model API contract and store it in each
-model's JSON config.
+在模型 API 契约中新增 `supports_chat: bool`，并将其存入每个模型的 JSON 配置。
 
-- Default to `true` when the property is absent, so existing configured text
-  models retain their current behaviour.
-- Set it to `false` for the configured Seedream image model and video-only
-  models.
-- A model may have both `supports_chat` and media capability flags enabled.
+- 缺失该字段时默认按 `true` 处理，保证现有文本模型的行为不变。
+- 已配置的 Seedream 图片模型和视频专用模型设为 `false`。
+- 一个模型可以同时启用 `supports_chat` 和任意媒体能力标记。
 
-## Behaviour
+## 交互与调用行为
 
-- The chat composer lists enabled models with `supports_chat=true` only.
-- The Settings modal exposes a separate "supports chat main model" checkbox.
-- Canvas nodes and capability routing continue filtering on their existing
-  specialist capability flags, independently of `supports_chat`.
-- The messages API validates the selected model before AgentScope runs. A
-  chat-disabled model returns a controlled explanation rather than calling the
-  provider's chat endpoint.
+- 聊天输入区仅列出已启用且 `supports_chat=true` 的模型。
+- 设置弹窗增加独立的“支持会话主模型”复选框，并说明它用于聊天与 Agent 调度，不等同于图片或视频生成能力。
+- 无限画布节点和能力模型路由继续按原有的专项能力标记筛选，不受 `supports_chat` 影响。
+- 消息 API 在 AgentScope 执行前校验所选模型。聊天能力关闭时，直接返回明确说明，不再向提供商的聊天接口发起请求。
 
-## Validation
+## 验证
 
-- Backend regression tests cover model serialization, the chat-disabled
-  request rejection, and compatibility when legacy model config omits the new
-  flag.
-- Frontend type-check/build verifies the updated model field and chat selector.
+- 后端回归测试覆盖模型序列化、聊天能力关闭时的受控拒绝，以及旧模型配置缺失该字段时的兼容行为。
+- 前端类型检查与构建验证新增模型字段和聊天模型下拉筛选。
