@@ -291,6 +291,18 @@ cd frontend
 npm run build
 ```
 
+## 界面预览
+
+![界面预览 1](img/screenshot-01.png)
+
+![界面预览 2](img/screenshot-02.png)
+
+![界面预览 3](img/screenshot-03.png)
+
+![界面预览 4](img/screenshot-04.png)
+
+![界面预览 5](img/screenshot-05.png)
+
 ## 安全边界与当前范围
 
 - 工作空间文件工具限制在当前工作空间根目录内；图片、视频、声音克隆生成输出固定保存至 `outputs/`。
