@@ -269,19 +269,10 @@ npm run dev
 
 ## 验证与测试
 
-后端单元测试：
+后端单元测试统一放在项目根目录的 `tests/` 中。该目录已加入 `.gitignore`，仅在本地保留，不随仓库提交；以下命令需在本地存在测试文件时运行：
 
 ```bash
-.venv/bin/python -m unittest \
-  backend.test_context \
-  backend.test_document_parser \
-  backend.test_runs \
-  backend.test_skill_dependencies \
-  backend.test_skill_runner \
-  backend.test_skills \
-  backend.test_workspace_tools \
-  backend.test_capabilities \
-  backend.test_canvas -v
+.venv/bin/python -m unittest discover -s tests -t . -p 'test_*.py' -v
 ```
 
 前端类型检查与生产构建：

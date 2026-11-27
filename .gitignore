@@ -3,6 +3,7 @@
 .venv/
 __pycache__/
 *.pyc
+/tests/
 frontend/node_modules/
 frontend/dist/
 frontend/tsconfig.tsbuildinfo
