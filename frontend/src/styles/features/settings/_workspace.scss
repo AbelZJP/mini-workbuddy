@@ -34,6 +34,24 @@
 .task-item small {
   flex: none;
 }
+.model-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(390px, calc(100vw - 32px));
+  height: min(640px, calc(100dvh - 48px));
+  overflow: hidden;
+}
+.model-modal .modal-head,
+.model-modal .modal-actions {
+  flex-shrink: 0;
+}
+.model-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
 .modal .model-capability-option {
   display: flex;
   align-items: center;
